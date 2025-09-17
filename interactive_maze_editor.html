@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Interactive Maze Editor — Enhanced Material Calculations (Live)</title>
+  <style>
+    body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);margin:0;padding:20px;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+    .container{background:rgba(255,255,255,.95);border-radius:20px;padding:30px;box-shadow:0 20px 40px rgba(0,0,0,.1);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.2);max-width:1200px;width:100%}
+    h1{color:#333;text-align:center;margin-bottom:30px;font-size:2.2rem;text-shadow:0 2px 4px rgba(0,0,0,.1)}
+    .controls{display:flex;flex-wrap:wrap;gap:15px;justify-content:center;align-items:center;margin-bottom:20px;padding:16px;background:rgba(106,126,234,.1);border-radius:15px;border:1px solid rgba(106,126,234,.2)}
+    .dimension-controls{display:flex;flex-wrap:wrap;gap:15px;justify-content:center;padding:15px;background:rgba(33,150,243,.1);border-radius:15px;margin-bottom:20px}
+    .control-group{display:flex;align-items:center;gap:10px}
+    label{font-weight:600;color:#333;font-size:.9rem}
+    input[type=number]{width:120px;padding:8px;border:2px solid #ddd;border-radius:8px;text-align:center;font-size:1rem;transition:border-color .3s ease}
+    input[type=number]:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 3px rgba(102,126,234,.1)}
+    button{padding:12px 24px;background:linear-gradient(45deg,#667eea,#764ba2);color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:600;font-size:1rem;transition:all .3s ease;box-shadow:0 4px 15px rgba(102,126,234,.3)}
+    button:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(102,126,234,.4)}
+    button.export{background:linear-gradient(45deg,#4CAF50,#45a049)}
+    button.clear{background:linear-gradient(45deg,#f44336,#d32f2f)}
+    button.calculate{background:linear-gradient(45deg,#2196F3,#0b7dda)}
+    .mode-selector{display:flex;gap:10px;margin:10px 0 0;justify-content:center}
+    .mode-btn{padding:10px 20px;border:2px solid #667eea;background:#fff;color:#667eea;border-radius:8px;cursor:pointer;transition:all .3s ease}
+    .mode-btn.active{background:#667eea;color:#fff}
+    .maze-container{display:flex;justify-content:center;margin:20px 0;overflow:auto}
+    .maze{background:#fff;border:3px solid #333;border-radius:10px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+    .maze-grid{background:#333;border-radius:5px;padding:2px;display:inline-block}
+    .cell{background:#fff;border:none;display:inline-flex;align-items:center;justify-content:center;font-size:18px;position:relative;transition:all .3s ease;cursor:pointer;vertical-align:top}
+    .cell:hover{background:#f0f8ff;transform:scale(1.05)}
+    .wall{position:absolute;cursor:pointer;transition:all .2s ease;z-index:10}
+    .wall.horizontal{height:3px;width:100%}
+    .wall.vertical{width:3px;height:100%}
+    .wall.top{top:-1.5px;left:0}
+    .wall.bottom{bottom:-1.5px;left:0}
+    .wall.left{left:-1.5px;top:0}
+    .wall.right{right:-1.5px;top:0}
+    .wall.exists{background:#333}
+    .wall.missing{background:transparent}
+    .wall:hover{background:#4CAF50}
+    .symbol-container{position:relative;z-index:5}
+    .legend{display:flex;justify-content:center;gap:30px;margin-top:10px;padding:12px;background:rgba(255,255,255,.8);border-radius:15px;border:1px solid rgba(0,0,0,.1);flex-wrap:wrap}
+    .legend-item{display:flex;align-items:center;gap:10px;font-weight:600;color:#333}
+    .legend-symbol{font-size:20px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(102,126,234,.1)}
+    .start{color:#4CAF50}.checkpoint{color:#8BC34A}.end{color:#FF9800}
+    .instructions{background:rgba(255,255,255,.9);padding:12px;border-radius:10px;margin-bottom:12px;border-left:4px solid #667eea}
+    .instructions h3{margin:0 0 8px;color:#333}
+    .instructions ul{margin:0;padding-left:20px}
+    .instructions li{margin:4px 0;color:#555}
+    .material-calculation{background:rgba(255,255,255,.9);padding:16px;border-radius:10px;margin:12px 0;border-left:4px solid #2196F3}
+    .material-calculation h3{margin:0 0 8px;color:#333}
+    .material-calculation p{margin:8px 0}
+    .material-calculation .value{font-weight:700;color:#2196F3}
+    @media (max-width:768px){.container{padding:15px}.controls,.dimension-controls{flex-direction:column;gap:10px}.legend{flex-direction:column;gap:12px}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯 3D Interactive Maze Editor (Live)</h1>
+
+    <div class="instructions">
+      <h3>📝 Instructions:</h3>
+      <ul>
+        <li><strong>Grid Size:</strong> Adjust X/Y — this preview rebuilds the maze live.</li>
+        <li><strong>Side Length Mode:</strong> Linked (square) or Unlinked (auto Y keeps cell proportions).</li>
+        <li><strong>Modes:</strong> Edit Walls toggles walls; Place Symbols cycles ▲ ● ⬢</li>
+        <li><strong>Generate:</strong> Random maze; <strong>Clear</strong> removes all walls</li>
+        <li><strong>Export:</strong> Download SVG or PDF with complete dimension data</li>
+      </ul>
+    </div>
+
+    <div class="controls">
+      <div class="control-group"><label for="gridX">Grid X:</label><input type="number" id="gridX" min="3" max="20" value="5"></div>
+      <div class="control-group"><label for="gridY">Grid Y:</label><input type="number" id="gridY" min="3" max="20" value="6"></div>
+      <button onclick="updateGrid()">📐 Update Grid</button>
+      <div class="control-group"><label for="checkpoints">Checkpoints:</label><input type="number" id="checkpoints" min="0" max="10" value="3"></div>
+      <button onclick="generateMaze()">🎲 Generate Maze</button>
+      <button class="clear" onclick="clearAllWalls()">🧹 Clear Walls</button>
+      <button class="calculate" onclick="calculateMaterials()">📏 Calculate Materials</button>
+    </div>
+
+    <div class="dimension-controls">
+      <div class="control-group"><label for="sideLenX">Maze Side Length X (cm):</label><input type="number" id="sideLenX" min="1" max="100000" value="53" step="0.1"></div>
+      <div class="control-group"><label for="sideLenY">Maze Side Length Y (cm):</label><input type="number" id="sideLenY" min="1" max="100000" value="63.6" step="0.1" readonly></div>
+      <div class="control-group">
+        <input type="checkbox" id="linkSides">
+        <label for="linkSides">Link X ↔ Y</label>
+      </div>
+      <div class="control-group"><label for="wallThickness">Wall Thickness (cm):</label><input type="number" id="wallThickness" min="0.1" max="100" value="0.3" step="0.1"></div>
+      <div class="control-group"><label for="wallHeight">Wall Height (cm):</label><input type="number" id="wallHeight" min="5" max="10000" value="30" step="1"></div>
+    </div>
+
+    <div class="mode-selector">
+      <button class="mode-btn active" onclick="setMode('wall', this)">🧱 Edit Walls</button>
+      <button class="mode-btn" onclick="setMode('symbol', this)">🎯 Place Symbols</button>
+    </div>
+
+    <div class="maze-container"><div class="maze"><div class="maze-grid" id="mazeGrid"></div></div></div>
+
+    <div class="material-calculation" id="materialCalculation" style="display:block;">
+      <h3>📊 3D Material Calculation</h3>
+      <p>Grid Dimensions: X = <span class="value" id="showGridX">0</span>, Y = <span class="value" id="showGridY">0</span></p>
+      <p>Side Lengths: X = <span class="value" id="showSideX">0</span> cm, Y = <span class="value" id="showSideY">0</span> cm</p>
+      <p>Wall Thickness: <span class="value" id="showWallThickness">0</span></p>
+      <p>Wall Height: <span class="value" id="showWallHeight">0</span></p>
+      <p>Total wall segments: <span class="value" id="totalSegments">0</span></p>
+      <p>Total length of walls: <span class="value" id="totalLength">0 cm</span></p>
+      <p>Total wall area (2D facade): <span class="value" id="totalArea">0 cm²</span></p>
+      <p>Total wall volume (3D): <span class="value" id="totalVolume">0 cm³</span></p>
+    </div>
+
+    <div class="controls">
+      <button class="export" onclick="exportSVG()">📥 Export SVG</button>
+      <button class="export" onclick="exportPDF()">📄 Export PDF</button>
+    </div>
+
+    <div class="legend">
+      <div class="legend-item"><div class="legend-symbol start">▲</div><span>Start Point</span></div>
+      <div class="legend-item"><div class="legend-symbol checkpoint">●</div><span>Checkpoint</span></div>
+      <div class="legend-item"><div class="legend-symbol end">⬢</div><span>End Point</span></div>
+      <div class="legend-item"><div class="legend-symbol">🧱</div><span>Click walls to toggle</span></div>
+    </div>
+  </div>
+
+  <!-- jsPDF 1.5.3 (stable) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/1.5.3/jspdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.20/jspdf.plugin.autotable.min.js"></script>
+
+  <script>
+    let gridX = 5, gridY = 6;
+    let maze = [], symbols = [];
+    let currentMode = 'wall';
+
+    // Full maze side lengths
+    let sideLenX = 53; // cm
+    let sideLenY = 63.6; // cm (auto-calculated)
+    let wallThickness = 0.3; // cm
+    let wallHeight = 30;     // cm
+
+    // Auto-calculate Side Length Y based on grid proportions
+    function calculateSideLenY() {
+      const linkChecked = document.getElementById('linkSides').checked;
+      const inputSideX = parseFloat(document.getElementById('sideLenX').value) || 0;
+      const inputGridX = parseInt(document.getElementById('gridX').value) || 1;
+      const inputGridY = parseInt(document.getElementById('gridY').value) || 1;
+
+      if (linkChecked) {
+        // Linked: Y matches X (square maze)
+        sideLenY = inputSideX;
+      } else {
+        // Unlinked: Y = (Grid Y / Grid X) × X (maintains cell proportions)
+        sideLenY = (inputGridY / inputGridX) * inputSideX;
+      }
+
+      // Update UI and recalculate materials
+      document.getElementById('sideLenY').value = sideLenY.toFixed(1);
+      calculateMaterials();
+    }
+
+    function initializeMaze(){
+      maze = Array(gridY).fill().map(()=> Array(gridX).fill().map(()=>({top:true,right:true,bottom:true,left:true})));
+      symbols = Array(gridY).fill().map(()=> Array(gridX).fill(null));
+    }
+
+    function setMode(mode, btn){
+      currentMode = mode;
+      document.querySelectorAll('.mode-btn').forEach(el=>el.classList.remove('active'));
+      if(btn) btn.classList.add('active');
+      renderMaze();
+    }
+
+    function updateGrid(){
+      // Update grid dimensions from inputs
+      gridX = parseInt(document.getElementById('gridX').value,10) || 3;
+      gridY = parseInt(document.getElementById('gridY').value,10) || 3;
+
+      // Update side X and auto-calculate side Y
+      sideLenX = parseFloat(document.getElementById('sideLenX').value) || 10;
+      calculateSideLenY(); // calls calculateMaterials()
+
+      // Update other dimensions
+      wallThickness = parseFloat(document.getElementById('wallThickness').value) || 0.3;
+      wallHeight = parseFloat(document.getElementById('wallHeight').value) || 30;
+
+      initializeMaze();
+      renderMaze();
+      // calculateMaterials(); // redundant (already called in calculateSideLenY)
+    }
+
+    function generateMaze(){
+      generateMazeStructure();
+      placeSymbols();
+      renderMaze();
+      calculateMaterials();
+    }
+
+    function clearAllWalls(){
+      for(let r=0;r<gridY;r++) for(let c=0;c<gridX;c++) maze[r][c]={top:false,right:false,bottom:false,left:false};
+      renderMaze();
+      calculateMaterials();
+    }
+
+    function generateMazeStructure(){
+      initializeMaze();
+      const visited = Array(gridY).fill().map(()=>Array(gridX).fill(false));
+      const stack=[];
+      const sr=Math.floor(Math.random()*gridY), sc=Math.floor(Math.random()*gridX);
+      visited[sr][sc]=true; stack.push([sr,sc]);
+      while(stack.length){
+        const [cr,cc]=stack[stack.length-1];
+        const nbs = getNeighbors(cr,cc,visited);
+        if(nbs.length){
+          const [nr,nc,w1,w2]=nbs[Math.floor(Math.random()*nbs.length)];
+          visited[nr][nc]=true; removeWall(cr,cc,nr,nc,w1,w2); stack.push([nr,nc]);
+        }else{ stack.pop(); }
+      }
+    }
+
+    function getNeighbors(r,c,visited){
+      const out=[]; const dirs=[[-1,0,'top','bottom'],[0,1,'right','left'],[1,0,'bottom','top'],[0,-1,'left','right']];
+      for(const [dr,dc,w1,w2] of dirs){
+        const nr=r+dr,nc=c+dc;
+        if(nr>=0 && nr<gridY && nc>=0 && nc<gridX && !visited[nr][nc]) out.push([nr,nc,w1,w2]);
+      }
+      return out;
+    }
+
+    function removeWall(r1,c1,r2,c2,w1,w2){
+      maze[r1][c1]={...maze[r1][c1],[w1]:false};
+      maze[r2][c2]={...maze[r2][c2],[w2]:false};
+    }
+
+    function placeSymbols(){
+      symbols = Array(gridY).fill().map(()=> Array(gridX).fill(null));
+      const n = parseInt(document.getElementById('checkpoints').value,10);
+      const occ=[]; let p=getRandomCell(occ); symbols[p[0]][p[1]]='start'; occ.push(p);
+      for(let i=0;i<n;i++){ p=getRandomCell(occ); symbols[p[0]][p[1]]='checkpoint'; occ.push(p);} 
+      p=getRandomCell(occ); symbols[p[0]][p[1]]='end';
+    }
+
+    function getRandomCell(occ){
+      let r,c; do{ r=Math.floor(Math.random()*gridY); c=Math.floor(Math.random()*gridX);}while(occ.some(([rr,cc])=>rr===r&&cc===c));
+      return [r,c];
+    }
+
+    function toggleWall(r,c,w){
+      if(currentMode!=='wall') return;
+      maze[r][c][w]=!maze[r][c][w];
+      const opp={top:'bottom',bottom:'top',left:'right',right:'left'};
+      const dir={top:[-1,0],bottom:[1,0],left:[0,-1],right:[0,1]};
+      const [dr,dc]=dir[w]; const ar=r+dr, ac=c+dc;
+      if(ar>=0 && ar<gridY && ac>=0 && ac<gridX) maze[ar][ac][opp[w]]=maze[r][c][w];
+      renderMaze();
+      calculateMaterials();
+    }
+
+    function toggleSymbol(r,c){
+      if(currentMode!=='symbol') return;
+      const cyc=[null,'start','checkpoint','end'];
+      const idx=(cyc.indexOf(symbols[r][c])+1)%cyc.length; symbols[r][c]=cyc[idx];
+      renderMaze();
+    }
+
+    function renderMaze(){
+      const grid=document.getElementById('mazeGrid');
+      grid.innerHTML=''; grid.style.display='grid';
+      grid.style.gridTemplateColumns=`repeat(${gridX}, 50px)`; grid.style.gridTemplateRows=`repeat(${gridY}, 50px)`;
+      for(let r=0;r<gridY;r++){
+        for(let c=0;c<gridX;c++){
+          const cell=document.createElement('div'); cell.className='cell'; cell.style.position='relative'; cell.onclick=()=>toggleSymbol(r,c);
+          const sym=document.createElement('div'); sym.className='symbol-container'; cell.appendChild(sym);
+          ['top','right','bottom','left'].forEach(w=>{
+            const show= currentMode==='wall' || (currentMode==='symbol' && maze[r][c][w]);
+            if(show){
+              const el=document.createElement('div');
+              el.className=`wall ${w} ${w==='top'||w==='bottom'?'horizontal':'vertical'} ${maze[r][c][w]?'exists':'missing'}`;
+              if(currentMode==='wall') el.onclick=(e)=>{e.stopPropagation(); toggleWall(r,c,w)};
+              cell.appendChild(el);
+            }
+          });
+          if(symbols[r][c]){ const map={start:'▲',checkpoint:'●',end:'⬢'}; sym.innerHTML=`<span style="font-size:16px;">${map[symbols[r][c]]}</span>`; sym.classList.add(symbols[r][c]); }
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    // Unique edge handling for accurate calculations
+    function edgeKey(r,c,w){
+      let r2=r, c2=c;
+      if(w==='top') r2=r-1; if(w==='bottom') r2=r+1; if(w==='left') c2=c-1; if(w==='right') c2=c+1;
+      const a=`${r},${c}`, b=`${r2},${c2}`;
+      return a < b ? `${a}|${b}` : `${b}|${a}`;
+    }
+    function collectUniqueEdges(){
+      const M=new Map();
+      for(let r=0;r<gridY;r++){
+        for(let c=0;c<gridX;c++){
+          for(const w of ['top','right','bottom','left']){
+            if(!maze[r][c][w]) continue;
+            const key=edgeKey(r,c,w);
+            if(!M.has(key)){
+              const orient=(w==='top'||w==='bottom')?'H':'V';
+              M.set(key, orient);
+            }
+          }
+        }
+      }
+      return M;
+    }
+
+    function calculateMaterials(){
+      // Use the actual maze size to stay consistent with collected edges
+      const gX = gridX || 1;
+      const gY = gridY || 1;
+
+      sideLenX = parseFloat(document.getElementById('sideLenX').value) || 0;
+      sideLenY = parseFloat(document.getElementById('sideLenY').value) || 0;
+      wallThickness = parseFloat(document.getElementById('wallThickness').value) || 0;
+      wallHeight = parseFloat(document.getElementById('wallHeight').value) || 0;
+
+      const edges=collectUniqueEdges();
+      const totalSegments=edges.size;
+
+      // Per-segment length based on full side lengths
+      const segH = gX ? (sideLenX / gX) : 0; // cm per horizontal segment
+      const segV = gY ? (sideLenY / gY) : 0; // cm per vertical segment
+
+      let totalLength=0; // cm
+      for(const orient of edges.values()){
+        totalLength += (orient==='H') ? segH : segV;
+      }
+
+      const totalArea   = totalLength * wallHeight;                   // cm² (facade area)
+      const totalVolume = totalLength * wallThickness * wallHeight;   // cm³
+
+      // Update display with all dimensions
+      document.getElementById('showGridX').textContent = gX;
+      document.getElementById('showGridY').textContent = gY;
+      document.getElementById('showSideX').textContent = sideLenX.toFixed(2);
+      document.getElementById('showSideY').textContent = sideLenY.toFixed(2);
+      document.getElementById('showWallThickness').textContent = wallThickness.toFixed(2) + ' cm';
+      document.getElementById('showWallHeight').textContent = wallHeight.toFixed(2) + ' cm';
+      document.getElementById('totalSegments').textContent = totalSegments;
+      document.getElementById('totalLength').textContent   = totalLength.toFixed(2)+' cm';
+      document.getElementById('totalArea').textContent     = totalArea.toFixed(2)+' cm²';
+      document.getElementById('totalVolume').textContent   = totalVolume.toFixed(2)+' cm³';
+    }
+
+    // SVG Export with complete metadata
+    function exportSVG(){
+      const pxCell=60, pxStroke=3; 
+      const W=gridX*pxCell+pxStroke;
+      const H=gridY*pxCell+pxStroke + 100; // Extra space for metadata
+      
+      // Get current values for export metadata
+      const currentGridX = gridX;
+      const currentGridY = gridY;
+      const currentSideX = parseFloat(document.getElementById('sideLenX').value);
+      const currentSideY = parseFloat(document.getElementById('sideLenY').value);
+      const currentThickness = parseFloat(document.getElementById('wallThickness').value);
+      const currentHeight = parseFloat(document.getElementById('wallHeight').value);
+
+      let svg = `<?xml version="1.0" encoding="UTF-8"?>\n`;
+      svg += `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+      
+      // Background
+      svg += `<rect width="${W}" height="${H}" fill="white" stroke="#333" stroke-width="1"/>`;
+      
+      // Title
+      svg += `<text x="${W/2}" y="20" text-anchor="middle" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#333">Maze Export</text>`;
+      
+      // Metadata section
+      const metadataY = 45;
+      const metadataLines = [
+        `Grid Dimensions: ${currentGridX}×${currentGridY}`,
+        `Side Lengths: X=${currentSideX}cm, Y=${currentSideY}cm`,
+        `Wall Thickness: ${currentThickness}cm`,
+        `Wall Height: ${currentHeight}cm`,
+        `Total Wall Volume: ${document.getElementById('totalVolume').textContent}`
+      ];
+      
+      metadataLines.forEach((line, i) => {
+        svg += `<text x="20" y="${metadataY + i*20}" font-family="Arial, sans-serif" font-size="12" fill="#555">${line}</text>`;
+      });
+      
+      // Maze (offset below metadata)
+      const mazeOffsetY = metadataY + metadataLines.length * 20 + 20;
+      svg += `<g transform="translate(0, ${mazeOffsetY})">`;
+      svg += `<rect width="${gridX*pxCell}" height="${gridY*pxCell}" fill="white" stroke="#333" stroke-width="3"/>`;
+      
+      // Symbols
+      for(let r=0;r<gridY;r++){
+        for(let c=0;c<gridX;c++){
+          if(symbols[r][c]){
+            const x=c*pxCell+pxCell/2;
+            const y=r*pxCell+pxCell/2+8;
+            const map={start:'▲',checkpoint:'●',end:'⬢'}; 
+            const col={start:'#4CAF50',checkpoint:'#8BC34A',end:'#FF9800'};
+            svg += `<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="${col[symbols[r][c]]}">${map[symbols[r][c]]}</text>`;
+          }
+        }
+      }
+      
+      // Walls
+      for(let r=0;r<gridY;r++){
+        for(let c=0;c<gridX;c++){
+          const x=c*pxCell;
+          const y=r*pxCell;
+          if(maze[r][c].top)    svg += `<line x1="${x}" y1="${y}" x2="${x+pxCell}" y2="${y}" stroke="#333" stroke-width="${pxStroke}"/>`;
+          if(maze[r][c].right)  svg += `<line x1="${x+pxCell}" y1="${y}" x2="${x+pxCell}" y2="${y+pxCell}" stroke="#333" stroke-width="${pxStroke}"/>`;
+          if(maze[r][c].bottom) svg += `<line x1="${x}" y1="${y+pxCell}" x2="${x+pxCell}" y2="${y+pxCell}" stroke="#333" stroke-width="${pxStroke}"/>`;
+          if(maze[r][c].left)   svg += `<line x1="${x}" y1="${y}" x2="${x}" y2="${y+pxCell}" stroke="#333" stroke-width="${pxStroke}"/>`;
+        }
+      }
+      svg += `</g>`; // Close maze group
+      svg += '</svg>';
+      
+      // Create and download the SVG
+      const blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'}); 
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a'); 
+      a.href=url; 
+      a.download='maze.svg'; 
+      document.body.appendChild(a); 
+      a.click(); 
+      a.remove(); 
+      URL.revokeObjectURL(url);
+    }
+
+    // PDF Export with complete metadata
+    function exportPDF(){
+      const pdf=new jsPDF('landscape','mm','a4');
+      const cell=15, stroke=.5;
+      const pageW=pdf.internal.pageSize.getWidth();
+      const pageH=pdf.internal.pageSize.getHeight();
+      const W=gridX*cell;
+      const H=gridY*cell;
+      const left=(pageW-W)/2;
+      
+      // Get current values for export metadata
+      const currentGridX = gridX;
+      const currentGridY = gridY;
+      const currentSideX = parseFloat(document.getElementById('sideLenX').value);
+      const currentSideY = parseFloat(document.getElementById('sideLenY').value);
+      const currentThickness = parseFloat(document.getElementById('wallThickness').value);
+      const currentHeight = parseFloat(document.getElementById('wallHeight').value);
+
+      // Title
+      pdf.setFontSize(16);
+      pdf.text('Maze Export', pageW/2, 20, {align:'center'});
+      
+      // Metadata section
+      pdf.setFontSize(10);
+      const metadataY = 35;
+      const metadataLines = [
+        `Grid Dimensions: ${currentGridX}×${currentGridY}`,
+        `Side Lengths: X=${currentSideX}cm, Y=${currentSideY}cm`,
+        `Wall Thickness: ${currentThickness}cm`,
+        `Wall Height: ${currentHeight}cm`,
+        `Total Wall Volume: ${document.getElementById('totalVolume').textContent}`
+      ];
+      
+      metadataLines.forEach((line, i) => {
+        pdf.text(line, left, metadataY + i*7);
+      });
+      
+      // Maze (offset below metadata)
+      const mazeOffsetY = metadataY + metadataLines.length * 7 + 15;
+      
+      // Maze border
+      pdf.setLineWidth(1);
+      pdf.setDrawColor(0,0,0);
+      pdf.rect(left, mazeOffsetY, W, H);
+      
+      // Symbols
+      const r=3.5;
+      for(let y=0;y<gridY;y++){
+        for(let x=0;x<gridX;x++){
+          const t=symbols[y][x]; 
+          if(!t) continue; 
+          const cx=left+x*cell+cell/2;
+          const cy=mazeOffsetY+y*cell+cell/2;
+          
+          if(t==='start') pdf.setFillColor(76,175,80); 
+          if(t==='checkpoint') pdf.setFillColor(139,195,74); 
+          if(t==='end') pdf.setFillColor(255,152,0);
+          
+          if(t==='start') pdf.triangle(cx,cy-r,cx-r,cy+r,cx+r,cy+r,'F');
+          else if(t==='checkpoint') pdf.circle(cx,cy,r,'F');
+          else { 
+            pdf.triangle(cx,cy-r,cx-r,cy,cx+r,cy,'F'); 
+            pdf.triangle(cx,cy+r,cx-r,cy,cx+r,cy,'F'); 
+          }
+        }
+      }
+      
+      // Walls
+      pdf.setLineWidth(stroke);
+      pdf.setDrawColor(0,0,0);
+      for(let y=0;y<gridY;y++){
+        for(let x=0;x<gridX;x++){
+          const X=left+x*cell;
+          const Y=mazeOffsetY+y*cell;
+          if(maze[y][x].top)    pdf.line(X,Y,X+cell,Y);
+          if(maze[y][x].right)  pdf.line(X+cell,Y,X+cell,Y+cell);
+          if(maze[y][x].bottom) pdf.line(X,Y+cell,X+cell,Y+cell);
+          if(maze[y][x].left)   pdf.line(X,Y,X,Y+cell);
+        }
+      }
+      
+      pdf.save('maze.pdf');
+    }
+
+    // Event listeners for auto-updates (live behavior)
+    (function setupEventListeners(){
+      // Update Y when X or grid dimensions change
+      document.getElementById('sideLenX').addEventListener('input', calculateSideLenY);
+      document.getElementById('gridX').addEventListener('input', calculateSideLenY);
+      document.getElementById('gridY').addEventListener('input', calculateSideLenY);
+      document.getElementById('linkSides').addEventListener('change', calculateSideLenY);
+
+      // Rebuild maze "live" when grid dims are changed/confirmed
+      document.getElementById('gridX').addEventListener('change', updateGrid);
+      document.getElementById('gridY').addEventListener('change', updateGrid);
+
+      // Update materials when dimensions change
+      ['wallThickness','wallHeight'].forEach(id=>{
+        document.getElementById(id).addEventListener('input', calculateMaterials);
+      });
+    })();
+
+    // Initialize
+    initializeMaze();
+    renderMaze();
+    calculateMaterials();
+  </script>
+</body>
+</html>
